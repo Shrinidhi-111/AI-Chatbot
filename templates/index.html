@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title> AI Chatbot</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  background: #1a1a1d;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: 50px 20px;
+  min-height: 100vh;
+}
+
+.chat-box {
+  width: 440px;
+  background: #232327;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #33333a;
+}
+
+h2 {
+  margin: 0;
+  color: #e8e6e3;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+#clear-btn {
+  background: none;
+border: 1px solid #ccc;
+color: #666;
+padding: 5px 10px;
+font-size: 12px;
+border-radius: 6px;
+cursor: pointer;
+}
+#clear-btn:hover {
+  background: #232349;
+  border-color: #54525c;
+  color: #d8d6db;
+}
+
+#chat-display {
+  height: 400px;
+  overflow-y: auto;
+  border: none;
+  border-radius: 14px;
+  padding: 16px 8px;
+  margin-bottom: 16px;
+  background: #1c1c1f;
+  display: flex;
+  flex-direction: column;
+}
+
+.msg-row {
+  display: flex;
+  margin: 6px 0;
+  clear: both;
+}
+
+.user-row { justify-content: flex-end; }
+.bot-row { justify-content: flex-start; }
+
+.user-msg {
+  color: #fff;
+  background: #676767;
+  padding: 11px 16px;
+  border-radius: 16px 16px 4px 16px;
+  max-width: 80%;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.bot-msg {
+  color: #d8d6db;
+  background: #2c2c31;
+  padding: 11px 16px;
+  border-radius: 16px 16px 16px 4px;
+  max-width: 80%;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.typing {
+  font-style: italic;
+  color: #75727c;
+  font-size: 13px;
+  padding: 4px 16px;
+}
+
+.input-area {
+  display: flex;
+  gap: 8px;
+}
+
+#user-input {
+  flex: 1;
+  padding: 12px 16px;
+  border-radius: 24px;
+  border: 1px solid #3d3d44;
+  font-size: 14px;
+  background: #1c1c1f;
+  color: #e8e6e3;
+  transition: border-color 0.2s ease;
+}
+#user-input::placeholder { color: #6b6873; }
+#user-input:focus {
+  outline: none;
+  border-color: #252a5f;
+}
+
+button.send-btn {
+  padding: 12px 22px;
+  border: none;
+  background: #222456;
+  color: #a8a8b5;
+  border-radius: 24px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+button.send-btn:hover { background: #10153f; }
+button.send-btn:disabled { background: #4a463f; color: #8a8378; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<div class="chat-box">
+<div class="header">
+<h2> AI Chatbot</h2>
+<button id="clear-btn" onclick="clearChat()">Clear Chat</button>
+</div>
+<div id="chat-display"></div>
+<div class="input-area">
+<input type="text" id="user-input" placeholder="Type a message..." autocomplete="off">
+<button class="send-btn" id="send-btn" onclick="sendMessage()">Send</button>
+</div>
+</div>
+<script>
+const chatDisplay = document.getElementById("chat-display");
+const input = document.getElementById("user-input");
+const sendBtn = document.getElementById("send-btn");
+function addMessage(text, sender) {
+const row = document.createElement("div");
+row.className = "msg-row " + (sender === "user" ? "user-row" : "bot-row");
+const bubble = document.createElement("div");
+bubble.className = sender === "user" ? "user-msg" : "bot-msg";
+bubble.textContent = text;
+row.appendChild(bubble);
+chatDisplay.appendChild(row);
+chatDisplay.scrollTop = chatDisplay.scrollHeight;
+return row;
+}
+function showTyping() {
+const row = document.createElement("div");
+row.className = "msg-row bot-row";
+row.id = "typing-row";
+row.innerHTML = '<div class="typing">Bot is typing...</div>';
+chatDisplay.appendChild(row);
+chatDisplay.scrollTop = chatDisplay.scrollHeight;
+}
+function removeTyping() {
+const row = document.getElementById("typing-row");
+if (row) row.remove();
+}
+async function sendMessage() {
+const message = input.value.trim();
+if (message === "") return;
+addMessage(message, "user");
+input.value = "";
+sendBtn.disabled = true;
+showTyping();
+try {
+const response = await fetch("/chat", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ message: message })
+});
+const data = await response.json();
+removeTyping();
+addMessage(data.reply, "bot");
+} catch (err) {
+removeTyping();
+addMessage("Network error. Please check your connection and try again.", "bot");
+}
+sendBtn.disabled = false;
+input.focus();
+}
+async function clearChat() {
+await fetch("/clear", { method: "POST" });
+chatDisplay.innerHTML = "";
+}
+input.addEventListener("keypress", function(e) {
+if (e.key === "Enter") sendMessage();
+});
+// Friendly greeting on load
+addMessage("Hi! I'm your AI chatbot. Ask me anything ", "bot");
+
+</script>
+</body>
+</html>
